@@ -20,8 +20,7 @@ export interface ContactDeps {
 }
 
 export type ContactResult =
-	| { status: "sent" }
-	| Exclude<ContactState, { status: "idle" }>;
+	{ status: "sent" } | Exclude<ContactState, { status: "idle" }>;
 
 const FIELDS: readonly ContactField[] = ["name", "email", "message"];
 
