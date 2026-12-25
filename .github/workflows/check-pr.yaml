@@ -1,0 +1,196 @@
+name: Check PR
+
+# Release PRs are opened as drafts by GITHUB_TOKEN, which never starts a workflow,
+# so ready_for_review is what triggers the production plan.
+# Filtering happens per job, not here, so that each job reacts to its own paths.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  # paths-filter lists the changed files through the API on pull_request events.
+  pull-requests: read
+
+jobs:
+  changes:
+    name: Check for changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      typescript: ${{ steps.filter.outputs.typescript }}
+      infra: ${{ steps.filter.outputs.infra }}
+      version: ${{ steps.filter.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: dorny/paths-filter@v4.0.3
+        id: filter
+        with:
+          filters: |
+            typescript:
+              - 'apps/**'
+              - 'packages/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'tsconfig.base.json'
+              - 'biome.jsonc'
+              - '.github/workflows/check-pr.yaml'
+            infra:
+              - 'infra/**'
+              - '.github/workflows/check-pr.yaml'
+            version:
+              - 'VERSION'
+
+  lint:
+    name: Lint
+    needs: changes
+    if: needs.changes.outputs.typescript == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+
+  format:
+    name: Format check
+    needs: changes
+    if: needs.changes.outputs.typescript == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format
+
+  typecheck:
+    name: Typecheck
+    needs: changes
+    if: needs.changes.outputs.typescript == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+
+  test:
+    name: Test
+    needs: changes
+    if: needs.changes.outputs.typescript == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+
+  terraform-format:
+    name: Terraform format check
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: hashicorp/setup-terraform@v4.0.1
+      - run: terraform fmt -check -recursive infra
+
+  terraform-plan-development:
+    name: Terraform plan (development)
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The tfc-workflows actions read these from the environment, not from inputs.
+    env:
+      TF_CLOUD_ORGANIZATION: Shinking02
+      TF_API_TOKEN: ${{ secrets.TF_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: hashicorp/tfc-workflows-github/actions/upload-configuration@v1.3.2
+        id: upload
+        with:
+          workspace: smiel-hp-development
+          directory: infra
+          speculative: true
+
+      - uses: hashicorp/tfc-workflows-github/actions/create-run@v1.3.2
+        id: run
+        with:
+          workspace: smiel-hp-development
+          configuration_version: ${{ steps.upload.outputs.configuration_version_id }}
+          plan_only: true
+          message: "Speculative plan from GitHub Actions ${{ github.sha }}"
+
+      - name: Fail unless the plan finished cleanly
+        if: steps.run.outputs.run_status != 'planned_and_finished'
+        env:
+          RUN_STATUS: ${{ steps.run.outputs.run_status }}
+          RUN_LINK: ${{ steps.run.outputs.run_link }}
+        run: |
+          echo "Run status: $RUN_STATUS"
+          echo "$RUN_LINK"
+          exit 1
+
+  terraform-plan-production:
+    name: Terraform plan (production)
+    needs: changes
+    if: needs.changes.outputs.version == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The tfc-workflows actions read these from the environment, not from inputs.
+    env:
+      TF_CLOUD_ORGANIZATION: Shinking02
+      TF_API_TOKEN: ${{ secrets.TF_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: hashicorp/tfc-workflows-github/actions/upload-configuration@v1.3.2
+        id: upload
+        with:
+          workspace: smiel-hp-production
+          directory: infra
+          speculative: true
+
+      - uses: hashicorp/tfc-workflows-github/actions/create-run@v1.3.2
+        id: run
+        with:
+          workspace: smiel-hp-production
+          configuration_version: ${{ steps.upload.outputs.configuration_version_id }}
+          plan_only: true
+          message: "Speculative plan from GitHub Actions ${{ github.sha }}"
+
+      - name: Fail unless the plan finished cleanly
+        if: steps.run.outputs.run_status != 'planned_and_finished'
+        env:
+          RUN_STATUS: ${{ steps.run.outputs.run_status }}
+          RUN_LINK: ${{ steps.run.outputs.run_link }}
+        run: |
+          echo "Run status: $RUN_STATUS"
+          echo "$RUN_LINK"
+          exit 1
