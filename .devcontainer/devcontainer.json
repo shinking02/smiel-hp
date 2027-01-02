@@ -12,7 +12,7 @@
 	},
 	"forwardPorts": [3000],
 	// An env file a password manager pipes in from the host never answers a read
-	// from inside the container, which would hang Next.js.
+	// from inside the container, which would hang Next.js; local runs need none.
 	"mounts": [
 		"source=${localWorkspaceFolder}/.devcontainer/empty.env,target=${containerWorkspaceFolder}/apps/web/.env.local,type=bind,readonly"
 	],

@@ -1,10 +1,9 @@
 import "server-only";
 
-import { isMicroCMSRequestError } from "microcms-js-sdk";
 import { cache } from "react";
 // biome-ignore lint/performance/noNamespaceImport: valibot exports generic names like object and string
 import * as v from "valibot";
-import { openMicrocms } from "./microcms";
+import { fetchMicrocms, MicrocmsRequestError } from "./microcms";
 
 const ENDPOINT = "blogs";
 
@@ -25,6 +24,11 @@ const PostSchema = v.object({
 	content: v.string(),
 });
 
+const PostListSchema = v.object({
+	contents: v.array(PostSummarySchema),
+	totalCount: v.number(),
+});
+
 export type PostSummary = v.InferOutput<typeof PostSummarySchema>;
 export type Post = v.InferOutput<typeof PostSchema>;
 
@@ -43,12 +47,17 @@ export const getPostPage = async ({
 	offset: number;
 	limit: number;
 }): Promise<PostPage> => {
-	const { contents, totalCount } = await openMicrocms().getList({
-		endpoint: ENDPOINT,
-		queries: { offset, limit, fields: SUMMARY_FIELDS, orders: "-date" },
-	});
+	const { contents, totalCount } = v.parse(
+		PostListSchema,
+		await fetchMicrocms(ENDPOINT, {
+			offset,
+			limit,
+			fields: SUMMARY_FIELDS,
+			orders: "-date",
+		}),
+	);
 
-	return { posts: v.parse(v.array(PostSummarySchema), contents), totalCount };
+	return { posts: contents, totalCount };
 };
 
 export const getLatestPosts = async (limit: number): Promise<PostSummary[]> =>
@@ -57,15 +66,15 @@ export const getLatestPosts = async (limit: number): Promise<PostSummary[]> =>
 /** Cached per request, since the metadata and the page both ask for it. */
 export const getPost = cache(async (id: string): Promise<Post | undefined> => {
 	try {
-		const post = await openMicrocms().getListDetail({
-			endpoint: ENDPOINT,
-			contentId: id,
-			queries: { fields: POST_FIELDS },
+		const post = await fetchMicrocms(`${ENDPOINT}/${encodeURIComponent(id)}`, {
+			fields: POST_FIELDS,
 		});
 
 		return v.parse(PostSchema, post);
 	} catch (error) {
-		if (isMicroCMSRequestError(error) && error.status === 404) return undefined;
+		if (error instanceof MicrocmsRequestError && error.status === 404) {
+			return undefined;
+		}
 		throw error;
 	}
 });

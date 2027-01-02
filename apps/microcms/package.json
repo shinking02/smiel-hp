@@ -1,0 +1,11 @@
+{
+	"name": "@smiel-hp/microcms",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "node server.ts"
+	},
+	"devDependencies": {
+		"@types/node": "26.6.12"
+	}
+}

@@ -2,6 +2,17 @@ version: "3"
 
 set: [errexit, pipefail]
 
+# Stand-ins for the values the deployed environments give the app.
+env:
+  SITE_URL: http://localhost:3000
+  MICROCMS_API_URL: http://localhost:8788/api/v1
+  MICROCMS_API_KEY: local-microcms-api-key
+  CONTACT_FROM_ADDRESS: noreply@example.com
+  CONTACT_TO_ADDRESS: contact@example.com
+  # Turnstile's documented test keys, which always pass.
+  TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+
 tasks:
   format:check:
     desc: Check the formatting of the whole repository
@@ -14,13 +25,36 @@ tasks:
       - pnpm exec biome format --write .
 
   check:
-    desc: Type-check, lint and test every workspace
+    desc: Type-check, lint, test and build every workspace
     cmds:
       # The types of a Next.js app's routes, which its sources import.
       - pnpm -r exec sh -c '[ ! -f next.config.ts ] || next typegen'
       - pnpm -r exec tsc --noEmit
       - pnpm exec biome lint .
       - pnpm -r exec sh -c '[ ! -f vitest.config.ts ] || vitest run'
+      - task: build
+
+  build:
+    desc: Build every workspace that has a build
+    cmds:
+      # A build prerenders pages from the contents, so the stand-in serves them
+      # meanwhile. bash, because Task's own shell cannot stop a background job.
+      - |
+        bash -euo pipefail -c '
+          pnpm --filter @smiel-hp/microcms exec node server.ts &
+          trap "kill $!" EXIT
+          curl --silent --output /dev/null --retry 5 --retry-connrefused "$MICROCMS_API_URL"
+          pnpm -r --workspace-concurrency=1 run build
+        '
+
+  local:up:
+    desc: Run the web app on this machine against a stand-in for microCMS
+    env:
+      # Keeps the deployed environments' values in .env away from the local bindings.
+      CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false"
+    cmds:
+      - pnpm install
+      - pnpm --parallel --filter @smiel-hp/web --filter @smiel-hp/microcms run dev
 
   platform:check:
     desc: Check that the Terraform configuration is formatted and valid

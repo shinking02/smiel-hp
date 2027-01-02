@@ -5,7 +5,7 @@ set -euo pipefail
 
 : "${CLOUDFLARE_ENV:?}"
 : "${SITE_URL:?}"
-: "${MICROCMS_SERVICE_DOMAIN:?}"
+: "${MICROCMS_API_URL:?}"
 : "${MICROCMS_API_KEY:?}"
 : "${CONTACT_FROM_ADDRESS:?}"
 : "${CONTACT_TO_ADDRESS:?}"
@@ -27,7 +27,7 @@ opennextjs-cloudflare build --env "$CLOUDFLARE_ENV"
 
 OPEN_NEXT_DEPLOY=true wrangler deploy --env "$CLOUDFLARE_ENV" \
 	--var "SITE_URL:$SITE_URL" \
-	--var "MICROCMS_SERVICE_DOMAIN:$MICROCMS_SERVICE_DOMAIN" \
+	--var "MICROCMS_API_URL:$MICROCMS_API_URL" \
 	--var "CONTACT_FROM_ADDRESS:$CONTACT_FROM_ADDRESS" \
 	--var "CONTACT_TO_ADDRESS:$CONTACT_TO_ADDRESS" \
 	--secrets-file "$secrets_file"
