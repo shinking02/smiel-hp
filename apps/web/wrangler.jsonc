@@ -11,6 +11,10 @@
 	// Values that differ per environment or must stay out of this public
 	// repository are injected at deploy time; see scripts/deploy.sh.
 	"env": {
+		// Local development only: every binding stays on this machine.
+		"local": {
+			"send_email": [{ "name": "EMAIL" }]
+		},
 		"development": {
 			"name": "smiel-hp-development-web",
 			"routes": [{ "pattern": "dev.smile-sign.com", "custom_domain": true }],

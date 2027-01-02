@@ -21,11 +21,11 @@ export const serverEnv = v.parse(
 export const getMicrocmsEnv = () =>
 	v.parse(
 		v.object({
-			serviceDomain: v.pipe(v.string(), v.nonEmpty()),
+			apiUrl: v.pipe(v.string(), v.url()),
 			apiKey: v.pipe(v.string(), v.nonEmpty()),
 		}),
 		{
-			serviceDomain: process.env.MICROCMS_SERVICE_DOMAIN,
+			apiUrl: process.env.MICROCMS_API_URL,
 			apiKey: process.env.MICROCMS_API_KEY,
 		},
 	);

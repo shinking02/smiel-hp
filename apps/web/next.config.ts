@@ -15,5 +15,5 @@ import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
 // biome-ignore lint/nursery/noFloatingPromises: the adapter documents this call as fire-and-forget
 initOpenNextCloudflareForDev({
-	environment: "development",
+	environment: "local",
 });

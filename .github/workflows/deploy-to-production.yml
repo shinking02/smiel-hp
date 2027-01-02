@@ -55,7 +55,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           SITE_URL: ${{ vars.SITE_URL }}
-          MICROCMS_SERVICE_DOMAIN: ${{ vars.MICROCMS_SERVICE_DOMAIN }}
+          MICROCMS_API_URL: ${{ vars.MICROCMS_API_URL }}
           MICROCMS_API_KEY: ${{ secrets.MICROCMS_API_KEY }}
           CONTACT_FROM_ADDRESS: ${{ vars.CONTACT_FROM_ADDRESS }}
           CONTACT_TO_ADDRESS: ${{ vars.CONTACT_TO_ADDRESS }}
