@@ -6,9 +6,7 @@
 		"build": "next build",
 		"ci:deploy": "./scripts/deploy.sh",
 		"dev": "next dev",
-		"preview": "opennextjs-cloudflare build --env development && wrangler dev --env development",
-		"test": "vitest run",
-		"typecheck": "next typegen && tsc --noEmit"
+		"preview": "opennextjs-cloudflare build --env development && wrangler dev --env development"
 	},
 	"dependencies": {
 		"@opennextjs/cloudflare": "1.21.2",

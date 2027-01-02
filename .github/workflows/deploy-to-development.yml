@@ -1,0 +1,110 @@
+name: Deploy to Development
+
+on:
+  push:
+    branches: [main]
+  # Recovery hatch for deploying everything again without a change to the code.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  changes:
+    name: Changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      # Every filter below counts as changed in a run started by hand.
+      changes: ${{ github.event_name == 'workflow_dispatch' && '["ci","platform","web"]' || steps.changes.outputs.changes }}
+    steps:
+      # paths-filter fetches the compared commits with these credentials.
+      - uses: actions/checkout@v7.0.1
+        if: github.event_name != 'workflow_dispatch'
+      # Empty before the first deploy that succeeds, which compares with the push alone.
+      - id: deployed
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW: ${{ github.workflow_ref }}
+        run: |
+          set -euo pipefail
+          file="${WORKFLOW%@*}"
+          sha="$(gh run list --workflow "${file##*/}" --branch "$GITHUB_REF_NAME" --status success --limit 1 --json headSha --jq '.[0].headSha // empty')"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      # Compared with the last commit deployed rather than the last one pushed, so
+      # what a failed or superseded run left behind still ships.
+      - uses: dorny/paths-filter@v4.0.3
+        id: changes
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          base: ${{ steps.deployed.outputs.sha }}
+          filters: |
+            ci: &ci
+              - .github/workflows/deploy-to-development.yml
+              - .github/actions/setup-tools/**
+            platform:
+              - *ci
+              - platform/cloudflare/**
+            web:
+              - *ci
+              - apps/web/**
+              - pnpm-lock.yaml
+
+  check:
+    name: Check
+    uses: $/.github/workflows/check.yml
+
+  # Every change lands in one job so the environment is entered once per release.
+  # Steps run in dependency order: Terraform owns the resources the worker binds.
+  deploy:
+    name: Deploy
+    needs: [changes, check]
+    if: needs.changes.outputs.changes != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment:
+      name: development
+      url: ${{ vars.SITE_URL }}
+    env:
+      CLOUDFLARE_ENV: development
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-tools
+      - run: pnpm install --frozen-lockfile
+
+      - if: contains(fromJSON(needs.changes.outputs.changes), 'platform')
+        working-directory: platform/cloudflare/envs/development
+        env:
+          # The S3 backend reads R2's endpoint and credentials under the AWS names.
+          AWS_ENDPOINT_URL_S3: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          AWS_ACCESS_KEY_ID: ${{ secrets.TERRAFORM_STATE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.TERRAFORM_STATE_SECRET_ACCESS_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.TERRAFORM_CLOUDFLARE_API_TOKEN }}
+          TF_VAR_cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          terraform init -input=false
+          terraform apply -input=false -auto-approve
+
+      # Next reads these while prerendering, so they are build inputs as well as
+      # the worker's vars and secrets.
+      - run: pnpm --filter @smiel-hp/web run ci:deploy
+        if: contains(fromJSON(needs.changes.outputs.changes), 'web')
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          MICROCMS_SERVICE_DOMAIN: ${{ vars.MICROCMS_SERVICE_DOMAIN }}
+          MICROCMS_API_KEY: ${{ secrets.MICROCMS_API_KEY }}
+          CONTACT_FROM_ADDRESS: ${{ vars.CONTACT_FROM_ADDRESS }}
+          CONTACT_TO_ADDRESS: ${{ vars.CONTACT_TO_ADDRESS }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}

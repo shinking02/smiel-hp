@@ -16,7 +16,9 @@ updates:
     labels: []
 
   - package-ecosystem: github-actions
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/actions/*"
     schedule:
       interval: weekly
     cooldown:
@@ -30,13 +32,27 @@ updates:
 
   - package-ecosystem: terraform
     directories:
-      - "/infra/envs/*"
+      - "/platform/cloudflare/envs/*"
+      - "/platform/github"
     schedule:
       interval: weekly
     cooldown:
       default-days: 10
     groups:
       terraform:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: chore
+    labels: []
+
+  - package-ecosystem: devcontainers
+    directory: "/"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 10
+    groups:
+      devcontainers:
         update-types: ["minor", "patch"]
     commit-message:
       prefix: chore

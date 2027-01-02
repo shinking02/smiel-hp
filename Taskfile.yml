@@ -1,0 +1,33 @@
+version: "3"
+
+set: [errexit, pipefail]
+
+tasks:
+  format:check:
+    desc: Check the formatting of the whole repository
+    cmds:
+      - pnpm exec biome format .
+
+  format:fix:
+    desc: Format the whole repository
+    cmds:
+      - pnpm exec biome format --write .
+
+  check:
+    desc: Type-check, lint and test every workspace
+    cmds:
+      # The types of a Next.js app's routes, which its sources import.
+      - pnpm -r exec sh -c '[ ! -f next.config.ts ] || next typegen'
+      - pnpm -r exec tsc --noEmit
+      - pnpm exec biome lint .
+      - pnpm -r exec sh -c '[ ! -f vitest.config.ts ] || vitest run'
+
+  platform:check:
+    desc: Check that the Terraform configuration is formatted and valid
+    dir: platform
+    cmds:
+      - terraform fmt -check -recursive
+      - for: [cloudflare/envs/development, cloudflare/envs/production, github]
+        cmd: terraform -chdir={{.ITEM}} init -backend=false -input=false
+      - for: [cloudflare/envs/development, cloudflare/envs/production, github]
+        cmd: terraform -chdir={{.ITEM}} validate

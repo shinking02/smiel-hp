@@ -1,0 +1,26 @@
+name: Setup tools
+description: Install the toolchain the devcontainer provides, at the same versions
+
+runs:
+  using: composite
+  steps:
+    - uses: go-task/setup-task@v2.2.0
+      with:
+        version: 3.55.0
+    - uses: pnpm/action-setup@v6.1.1
+    - uses: actions/setup-node@v7.2.0
+      with:
+        node-version: 24
+    - id: pnpm-store
+      shell: bash
+      run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+    # Not setup-node's own cache: it fails jobs that never run pnpm install,
+    # where the store is never created, while actions/cache only warns.
+    - uses: actions/cache@v6.1.0
+      with:
+        path: ${{ steps.pnpm-store.outputs.path }}
+        key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+    - uses: hashicorp/setup-terraform@v4.0.1
+      with:
+        terraform_version: 1.17.3
+        terraform_wrapper: false

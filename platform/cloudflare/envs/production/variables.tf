@@ -3,7 +3,7 @@ variable "cloudflare_account_id" {
   description = "Cloudflare account ID that owns the resources"
 }
 
-# Kept out of this public repository; set as an HCP workspace variable.
+# Kept out of this public repository.
 variable "contact_to_address" {
   type        = string
   description = "Inbox the contact form delivers to, registered as an Email Routing destination"
