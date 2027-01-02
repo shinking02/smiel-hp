@@ -29,3 +29,6 @@ next-env.d.ts
 # env file
 .env*
 !.env.example
+
+# pnpm store the devcontainer keeps inside the workspace
+.pnpm-store

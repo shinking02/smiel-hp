@@ -1,0 +1,56 @@
+{
+	"name": "smiel-hp",
+	"image": "mcr.microsoft.com/devcontainers/javascript-node:24",
+	"features": {
+		"ghcr.io/devcontainers/features/github-cli:1": {},
+		"ghcr.io/devcontainers/features/terraform:1": {
+			"version": "1.17.3"
+		},
+		"ghcr.io/eitsupi/devcontainer-features/go-task:1": {
+			"version": "3.55.0"
+		}
+	},
+	"forwardPorts": [3000],
+	// An env file a password manager pipes in from the host never answers a read
+	// from inside the container, which would hang Next.js.
+	"mounts": [
+		"source=${localWorkspaceFolder}/.devcontainer/empty.env,target=${containerWorkspaceFolder}/apps/web/.env.local,type=bind,readonly"
+	],
+	"postCreateCommand": "sudo corepack enable && pnpm install",
+	"customizations": {
+		"vscode": {
+			"extensions": [
+				"biomejs.biome",
+				"bradlc.vscode-tailwindcss",
+				"hashicorp.terraform",
+				"github.vscode-github-actions"
+			],
+			"settings": {
+				"editor.defaultFormatter": "biomejs.biome",
+				"editor.formatOnSave": true,
+				"editor.codeActionsOnSave": {
+					"source.fixAll.biome": "explicit",
+					"source.organizeImports.biome": "explicit"
+				},
+				"editor.detectIndentation": false,
+				"editor.tabSize": 2,
+				"editor.insertSpaces": false,
+				"editor.quickSuggestions": {
+					"strings": "on"
+				},
+				"files.associations": {
+					"*.css": "tailwindcss"
+				},
+				"[yaml]": { "editor.insertSpaces": true },
+				"[terraform]": {
+					"editor.defaultFormatter": "hashicorp.terraform",
+					"editor.insertSpaces": true
+				},
+				"[terraform-vars]": {
+					"editor.defaultFormatter": "hashicorp.terraform",
+					"editor.insertSpaces": true
+				}
+			}
+		}
+	}
+}

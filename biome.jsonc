@@ -6,7 +6,9 @@
 		"useIgnoreFile": true
 	},
 	"files": {
-		"ignoreUnknown": true
+		"ignoreUnknown": true,
+		// Written by the devcontainer CLI in its own style.
+		"includes": ["**", "!.devcontainer/devcontainer-lock.json"]
 	},
 	"linter": {
 		"enabled": true,
